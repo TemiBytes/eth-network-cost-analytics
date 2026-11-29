@@ -1,0 +1,158 @@
+version: 2
+
+sources:
+  - name: ethereum
+    database: raw
+    schema: ethereum
+    description: >
+      Raw Ethereum blockchain data ingested from the AWS Public
+      Blockchain dataset into Snowflake. Contains blocks,
+      transactions, contract observations and token transfers.
+
+    config:
+      # Expected daily ingestion, with an extended recovery window
+      # for our controlled historical ingestion exercises.
+      freshness:
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 96, period: hour}
+      loaded_at_field: _loaded_at
+
+    tables:
+      - name: blocks
+        description: >
+          One row per Ethereum block. Contains information about
+          network capacity, gas consumption, base fees and
+          transaction counts. Supports network congestion analysis.
+
+        config:
+          event_time: timestamp
+
+        columns:
+          - name: number
+            description: Unique number identifying an Ethereum block.
+            data_tests:
+              # Block number must uniquely identify each block.
+              - not_null:
+                  config:
+                    severity: error
+              - unique:
+                  config:
+                    severity: error
+
+      - name: transactions
+        description: >
+          One row per Ethereum transaction hash. Contains sender
+          and recipient addresses, transaction values, execution
+          status and gas information. Supports transaction cost,
+          failure and address activity analysis.
+
+        config:
+          event_time: block_timestamp
+
+        columns:
+          - name: hash
+            description: Unique identifier of an Ethereum transaction.
+            data_tests:
+              # Every transaction must have a unique identifier.
+              - not_null:
+                  config:
+                    severity: error
+              - unique:
+                  config:
+                    severity: error
+
+          - name: block_number
+            description: Number of the block containing the transaction.
+            data_tests:
+              - not_null:
+                  config:
+                    severity: error
+
+              # Every transaction should belong to an existing block.
+              - relationships:
+                  arguments:
+                    to: source('ethereum', 'blocks')
+                    field: number
+                  config:
+                    severity: error
+
+          - name: receipt_status
+            description: >
+              Indicates whether transaction execution succeeded (1)
+              or failed (0).
+            data_tests:
+              - not_null:
+                  config:
+                    severity: error
+
+              # Unexpected statuses would affect failure rate calculations.
+              - accepted_values:
+                  arguments:
+                    values: [0, 1]
+                    quote: false
+                  config:
+                    severity: error
+
+          - name: transaction_type
+            description: >
+              Identifies the Ethereum transaction envelope type,
+              including legacy, access list, dynamic fee,
+              blob and set code transactions.
+            data_tests:
+              # Detect unfamiliar transaction types without blocking
+              # downstream models when new types are introduced.
+              - accepted_values:
+                  arguments:
+                    values: [0, 1, 2, 3, 4]
+                    quote: false
+                  config:
+                    severity: warn
+
+      - name: contracts
+        description: >
+          Ethereum contract observations associated with specific blocks.
+          An address may appear across multiple blocks, and repeated
+          address and block combinations exist in the raw data.
+          Supports contract identification and historical analysis.
+
+        config:
+          event_time: block_timestamp
+
+        columns:
+          - name: address
+            description: Ethereum contract address.
+            data_tests:
+              # Every contract observation must have an address.
+              - not_null:
+                  config:
+                    severity: error
+
+          - name: block_number
+            description: Block associated with the contract observation.
+            data_tests:
+              # Every contract observation must reference a block.
+              - not_null:
+                  config:
+                    severity: error
+
+      - name: token_transfers
+        description: >
+          Ethereum token transfer events containing token addresses,
+          sender and recipient addresses, raw token values and
+          associated transaction information. The candidate grain
+          is one row per transaction hash and log index,
+          pending validation.
+
+        config:
+          event_time: block_timestamp
+
+        columns:
+          - name: transaction_hash
+            description: >
+              Hash of the Ethereum transaction associated with
+              the token transfer event.
+            data_tests:
+              # Every token transfer must have a parent transaction hash.
+              - not_null:
+                  config:
+                    severity: error
