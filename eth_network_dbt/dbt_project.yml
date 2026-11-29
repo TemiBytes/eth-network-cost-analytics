@@ -31,3 +31,21 @@ clean-targets:         # directories to be removed by `dbt clean`
 models:
   eth_network_dbt:
     +materialized: view
+    +tags: ['ethereum']
+  
+    staging:
+      # materialized as a view because it is a staging layer, and we want to avoid storing large amounts of data unnecessarily.
+      +materialized: view
+      +schema: staging
+      +tags: ['staging']
+
+    intermediate:
+      # materialized as ephemeral because they are building blocks that nobody queries directly, so they don't need to exist as Snowflake objects.
+      +materialized: ephemeral
+      +tags: ['intermediate']
+
+    marts:
+      # materialized as a table because it is a mart layer, and we want to store the results of our transformations for analysis.
+      +materialized: table
+      +schema: marts
+      +tags: ['marts']
