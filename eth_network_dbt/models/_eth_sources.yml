@@ -114,6 +114,16 @@ sources:
           An address may appear across multiple blocks, and repeated
           address and block combinations exist in the raw data.
           Supports contract identification and historical analysis.
+        
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - address
+                  - block_number
+              config:
+                severity: warn
+
 
         config:
           event_time: block_timestamp

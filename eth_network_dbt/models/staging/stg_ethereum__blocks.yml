@@ -9,6 +9,12 @@ models:
       Provides the network capacity, gas consumption, base fee and
       transaction count signals used for congestion and cost analysis.
 
+    data_tests:
+      - dbt_utils.expression_is_true:
+          expression: "gas_used <= gas_limit"
+          config:
+            severity: error
+
     config:
       event_time: block_timestamp
 
@@ -76,6 +82,7 @@ models:
               config:
                 severity: error
 
+
       - name: gas_limit
         description: Maximum gas allowed in the block, set by the block producer.
         data_tests:
@@ -107,6 +114,13 @@ models:
           which pushes the next block's base fee up. A derived metric kept
           in staging by decision (ED-021); fct_blocks reuses it rather than
           redefining it.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 100
+              inclusive: true
+              config:
+                severity: error
 
       - name: transaction_count
         description: Number of transactions included in the block.
