@@ -15,13 +15,11 @@ renamed as (
         gas_used,
         gas_limit,
         base_fee_per_gas as base_fee_per_gas_wei,
-        -- Multiply rather than divide: number(38,0) * a 9-decimal literal keeps scale 9 exactly,
-        -- whereas integer division stops at 6 decimal places.
-        -- Swap for the wei_to_gwei() macro after Task 2.4.
-        (base_fee_per_gas * 0.000000001)::number(38,9) as base_fee_per_gas_gwei,
+        -- wei_to_gwei multiplies by 0.000000001(1e-9) rather than dividing: number(38,0) * a 9-decimal literal
+        -- keeps scale 9 exactly, whereas integer division stops at 6 decimal places.
+        {{ wei_to_gwei('base_fee_per_gas') }} as base_fee_per_gas_gwei,
         -- Multiply by 100 before dividing so the 6-decimal division scale applies to the percentage.
-        -- Kept in staging by decision (see engineering_decisions.md). Swap for safe_divide after Task 2.4.
-        (100 * gas_used / nullif(gas_limit, 0))::number(9,6) as gas_utilization_pct,
+        ({{ safe_divide('100 * gas_used', 'gas_limit') }})::number(9, 6) as gas_utilization_pct,
         transaction_count,
         parent_hash,
         timestamp::date as block_date,
