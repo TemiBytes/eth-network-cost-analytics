@@ -1,0 +1,276 @@
+version: 2
+
+models:
+  - name: stg_ethereum__transactions
+    description: >
+      Staging model for Ethereum transactions. One row per transaction,
+      sourced from raw.ethereum.transactions. Columns are renamed to
+      project conventions and gas prices are converted from wei to gwei.
+      It also adds the fee each sender paid, the value in ETH and a
+      success flag. Use it for transaction cost, failure and address
+      activity analysis.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "receipt_gas_used >= 0 and receipt_gas_used <= gas_limit"
+          config:
+            severity: error
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "execution_fee_wei >= 0"
+          config:
+            severity: error
+
+    config:
+      event_time: block_timestamp
+
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        description: Unique hash of the transaction (the raw `hash` field). Primary key.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - unique: 
+              config:
+                severity: error
+
+
+      - name: block_number
+        data_type: number
+        description: Number of the block that contains the transaction.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: block_hash
+        data_type: varchar
+        description: Hash of the block that contains the transaction.
+
+      - name: transaction_index
+        data_type: number
+        description: >
+          Position of the transaction within its block, starting at 0.
+          Together with block_number, it gives the order transactions ran in.
+
+      - name: from_address
+        data_type: varchar
+        description: Address that signed and sent the transaction. This address pays the fee.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: to_address
+        data_type: varchar
+        description: >
+          Address the transaction was sent to. This is a wallet or a contract.
+          Null when the transaction creates a new contract.
+
+      - name: receipt_contract_address
+        data_type: varchar
+        description: >
+          Address of the contract this transaction created. Null for all
+          transactions that do not create a contract.
+
+      - name: nonce
+        data_type: number
+        description: >
+          Sender account nonce supplied with the transaction.
+          Used for transaction ordering and replay protection.
+          Not necessarily an exact count of transactions previously sent.
+
+      - name: input
+        data_type: varchar
+        description: >
+          Hexadecimal data supplied with the transaction. May contain
+          encoded function calls, arguments, contract creation code
+          or arbitrary data. Empty input (0x) does not independently
+          establish that a transaction is a simple ETH transfer.
+
+      - name: gas_limit
+        data_type: number
+        description: >
+          Maximum amount of execution gas authorized by the sender.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: receipt_gas_used
+        data_type: number
+        description: >
+          Gas the transaction actually used. The sender pays for this
+          amount, not for the full gas_limit.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: receipt_cumulative_gas_used
+        data_type: number
+        description: >
+          Total gas used in the block up to and including this transaction.
+          For the last transaction in a block, it equals the block's gas_used.
+
+      - name: gas_price_wei
+        data_type: number(38,0)
+        description: >
+          Price per unit of gas in wei, as reported by the node. For legacy
+          transactions, this is the price the sender set and paid. Use
+          effective_gas_price_wei for fee calculations.
+
+      - name: gas_price_gwei
+        data_type: number(38,9)
+        description: >
+          gas_price_wei converted to gwei and cast to number(38, 9), which
+          loses no precision. For reading only; use the wei column for
+          calculations.
+
+      - name: effective_gas_price_wei
+        data_type: number(38,0)
+        description: >
+          Price per unit of gas the sender actually paid, in wei. It equals
+          the block's base fee plus the priority fee (tip). Use this column
+          for all fee calculations.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: effective_gas_price_gwei
+        data_type: number(38,9)
+        description: >
+          effective_gas_price_wei converted to gwei and cast to number(38, 9).
+          For reading only; use the wei column for calculations.
+
+      - name: max_fee_per_gas_wei
+        data_type: number(38,0)
+        description: >
+          Highest total price per unit of gas the sender would pay, in wei.
+          Set only on EIP-1559 style transactions (type 2 and later). Null
+          for legacy and access list transactions.
+
+      - name: max_fee_per_gas_gwei
+        data_type: number(38,9)
+        description: >
+          max_fee_per_gas_wei converted to gwei and cast to number(38, 9).
+          For reading only; use the wei column for calculations.
+
+      - name: max_priority_fee_per_gas_wei
+        data_type: number(38,0)
+        description: >
+          Highest tip per unit of gas the sender offered the block producer,
+          in wei. Set only on EIP-1559 style transactions (type 2 and later).
+          Null for legacy and access list transactions.
+
+      - name: max_priority_fee_per_gas_gwei
+        data_type: number(38,9)
+        description: >
+          max_priority_fee_per_gas_wei converted to gwei and cast to
+          number(38, 9). For reading only; use the wei column for calculations.
+
+      - name: transaction_value_wei_approx
+        data_type: float
+        description: >
+          ETH amount specified in the transaction, expressed in wei.
+          Does not establish that the value was successfully transferred
+          and does not capture internal ETH transfers. The source FLOAT
+          representation makes this unsuitable for exact accounting.
+
+      - name: receipt_status
+        data_type: number
+        description: Outcome of the transaction. 1 means it succeeded and 0 means it failed.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: transaction_type
+        data_type: number
+        description: >
+          Transaction format. 0 is legacy, 1 is access list (EIP-2930),
+          2 is dynamic fee (EIP-1559), 3 is blob (EIP-4844) and 4 is
+          set code (EIP-7702).
+
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        description: UTC time the block containing the transaction was produced.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: block_date
+        data_type: date
+        description: >
+          UTC calendar date of the transaction, taken from block_timestamp.
+          Use this date for all daily aggregations.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: partition_date
+        data_type: date
+        description: >
+          Date of the raw `date=` file partition the row was loaded from.
+          Kept for lineage and reconciliation only. It should match block_date.
+
+      - name: last_modified
+        data_type: timestamp_ntz
+        description: Time the record was last modified in the upstream AWS public dataset.
+
+      - name: _source_file
+        data_type: varchar
+        description: Path of the staged file the row was loaded from.
+
+      - name: _file_last_modified
+        data_type: timestamp_ntz
+        description: Last-modified time of the staged source file.
+
+      - name: _loaded_at
+        data_type: timestamp_ltz
+        description: Time the row was loaded into Snowflake. Used for source freshness.
+
+      - name: transaction_value_eth_approx
+        data_type: float
+        description: >
+          Approximate ETH amount specified in the transaction.
+          Converted from transaction_value_wei_approx by multiplying
+          by 0.000000000000000001. Retains the precision limitations
+          of the original source FLOAT value.
+
+      - name: execution_fee_wei
+        data_type: number(38,0)
+        description: >
+          Total fee the sender paid to run the transaction, in wei
+          (receipt_gas_used * effective_gas_price_wei). It includes the
+          burned base fee and the tip. It excludes blob fees on type 3
+          transactions.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: execution_fee_eth
+        data_type: number(38,18)
+        description: >
+          execution_fee_wei converted to ETH and cast to number(38, 18).
+          Use this column to report fees in ETH.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: is_successful
+        data_type: boolean
+        description: >
+          True when the transaction succeeded (receipt_status = 1). Failed
+          transactions still pay their execution fee.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
