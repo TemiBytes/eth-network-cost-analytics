@@ -1,0 +1,103 @@
+version: 2
+
+models:
+  - name: stg_ethereum__contracts
+    description: >
+      Staging model for Ethereum contract observations sourced from
+      raw.ethereum.contracts. One row per contract address and block
+      number. Repeated observations within the same block are
+      consolidated by retaining the record with the latest available
+      modification and ingestion metadata. Supports contract
+      identification, historical observations and address-level analysis.
+      Does not necessarily represent unique contract deployment events.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - contract_address
+              - block_number
+          config:
+            severity: error
+    
+    config:
+      event_time: block_timestamp
+
+    columns:
+      - name: contract_address
+        data_type: varchar
+        description: >
+          Ethereum contract address from the raw address field.
+          Together with block_number, it uniquely identifies
+          a consolidated contract observation.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+
+      - name: block_number
+        data_type: number(38,0)
+        description: >
+          Number of the block associated with the contract observation.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: block_hash
+        data_type: varchar
+        description: >
+          Hash of the block associated with the contract observation.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        description: >
+          UTC timestamp of the block associated with the
+          contract observation.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: block_date
+        data_type: date
+        description: >
+          UTC calendar date of the contract observation,
+          derived from block_timestamp.
+          Used for daily aggregations.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: partition_date
+        data_type: date
+        description: >
+          Date of the raw `date=` file partition the row was loaded from.
+          Kept for lineage and reconciliation only. It should match block_date.
+
+      - name: last_modified
+        data_type: timestamp_ntz
+        description: >
+          Modification timestamp supplied by the upstream AWS dataset.
+          Its precise modification semantics remain unverified.
+          Used to prioritize records during deduplication.
+
+      - name: _source_file
+        data_type: varchar
+        description: Path of the staged file the row was loaded from.
+
+      - name: _file_last_modified
+        data_type: timestamp_ntz
+        description: Last-modified time of the staged source file.
+
+      - name: _loaded_at
+        data_type: timestamp_ltz
+        description: >
+          Timestamp at which Snowflake started scanning the source
+          file during ingestion. Used for freshness monitoring,
+          lineage and deduplication.
