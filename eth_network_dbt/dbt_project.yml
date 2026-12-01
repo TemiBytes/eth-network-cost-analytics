@@ -49,3 +49,16 @@ models:
       +materialized: table
       +schema: marts
       +tags: ['marts']
+
+seeds:
+  eth_network_dbt:
+    +schema: seeds
+    +tags: ['seeds', 'ethereum', 'reference_data']
+    +quote_columns: false
+    # This configures seeds/transaction_types.csv
+    transaction_types:
+      +column_types:
+        transaction_type: number(38,0)
+        transaction_type_name: varchar
+        transaction_type_description: varchar
+
