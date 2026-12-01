@@ -1,0 +1,6 @@
+transaction_type,transaction_type_name,transaction_type_description
+0,Legacy,Original transaction format using a gas price
+1,Access List,Supports declaring addresses and storage keys expected to be accessed
+2,Dynamic Fee,Supports maximum gas fees and priority fees
+3,Blob,Supports additional data blobs primarily used by scaling solutions
+4,Set Code,Allows externally owned accounts to delegate code execution

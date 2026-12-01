@@ -1,0 +1,32 @@
+version: 2
+
+seeds:
+  - name: transaction_types
+    description: >
+      Seed data for Ethereum transaction types. Each row represents a unique
+      transaction type, with its corresponding name and description. This data
+      is used for reference and categorization of Ethereum transactions in the
+      analysis layer.
+    columns:
+      - name: transaction_type
+        data_type: number(38,0)
+        description: >
+          Unique identifier for the Ethereum transaction type.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: transaction_type_name
+        data_type: varchar
+        description: >
+          Human-readable name of the Ethereum transaction type.
+        data_tests:
+          - not_null
+          
+      - name: transaction_type_description
+        data_type: varchar
+        description: >
+          Detailed description of the Ethereum transaction type, 
+          explaining its purpose and usage within the Ethereum network.
+        data_tests:
+          - not_null
