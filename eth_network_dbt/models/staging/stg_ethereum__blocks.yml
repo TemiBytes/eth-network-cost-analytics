@@ -60,6 +60,9 @@ models:
           - not_null:
               config:
                 severity: error
+          - is_hex_address:
+              config:
+                severity: warn
 
       - name: block_size_bytes
         description: Size of the block in bytes.

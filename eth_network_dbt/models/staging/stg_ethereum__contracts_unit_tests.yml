@@ -1,0 +1,25 @@
+version: 2
+
+unit_tests:
+  - name: test_contracts_deduplication
+    description: >
+      Validates that repeated observations within the same block
+      are consolidated using the latest modification timestamp,
+      while observations across different blocks are preserved.
+
+    model: stg_ethereum__contracts
+
+    given:
+      - input: source('ethereum', 'contracts')
+        format: dict
+        rows:
+          - {address: "0xabc", block_number: 1, last_modified: "2024-01-01 00:00:00"}
+          - {address: "0xabc", block_number: 1, last_modified: "2024-01-02 00:00:00"}
+          - {address: "0xabc", block_number: 2, last_modified: "2024-01-03 00:00:00"}
+          - {address: "0xdef", block_number: 2, last_modified: "2024-01-01 00:00:00"}
+
+    expect:
+      rows:
+        - {contract_address: "0xabc", block_number: 1, last_modified: "2024-01-02 00:00:00"}
+        - {contract_address: "0xabc", block_number: 2, last_modified: "2024-01-03 00:00:00"}
+        - {contract_address: "0xdef", block_number: 2, last_modified: "2024-01-01 00:00:00"}

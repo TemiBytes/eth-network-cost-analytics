@@ -1,0 +1,23 @@
+version: 2
+
+unit_tests:
+  - name: test_transactions_execution_fees
+    description: >
+      Validate execution fee calculatons
+    model: stg_ethereum__transactions
+
+    given:
+      - input: source('ethereum', 'transactions')
+        format: dict
+        rows:
+          - {hash: tx1, receipt_gas_used: 21000, receipt_effective_gas_price: 20000000000, receipt_status: 1}
+          - {hash: tx2, receipt_gas_used: 50000, receipt_effective_gas_price: 30000000000, receipt_status: 0}
+          - {hash: tx_3, receipt_gas_used: 21000, receipt_effective_gas_price: 0, receipt_status: 1}
+          - {hash: tx_4, receipt_gas_used: null, receipt_effective_gas_price: 20000000000, receipt_status: 1}
+    
+    expect:
+      rows:
+        - {transaction_hash: tx1, execution_fee_wei: 420000000000000, execution_fee_eth: "0.00042", is_successful: true}
+        - {transaction_hash: tx2, execution_fee_wei: 1500000000000000, execution_fee_eth: "0.0015", is_successful: false}
+        - {transaction_hash: tx_3, execution_fee_wei: 0, execution_fee_eth: "0.0", is_successful: true}
+        - {transaction_hash: tx_4, execution_fee_wei: null, execution_fee_eth: null, is_successful: true}
