@@ -1,0 +1,52 @@
+version: 2
+
+unit_tests:
+  - name: test_blocks_gas_utilization
+    description: >
+      Validate gas utilization calculations,  including zero denominators,
+      null inputs and fractional precision.
+
+    model: stg_ethereum__blocks
+    
+    given:
+      - input: source('ethereum', 'blocks')
+        format: dict
+        rows:
+          - {number: 1, gas_used: 15000000, gas_limit: 30000000}
+          - {number: 2, gas_used: 0, gas_limit: 30000000}
+          - {number: 3, gas_used: 30000000, gas_limit: 30000000}
+          - {number: 4, gas_used: 100, gas_limit: 0}
+          - {number: 5, gas_used: null, gas_limit: 30000000}
+          - {number: 6, gas_used: 1, gas_limit: 3}
+
+    expect:
+      rows:
+        - {block_number: 1, gas_utilization_pct: 50}
+        - {block_number: 2, gas_utilization_pct: 0}
+        - {block_number: 3, gas_utilization_pct: 100}
+        - {block_number: 4, gas_utilization_pct: null}
+        - {block_number: 5, gas_utilization_pct: null}
+        - {block_number: 6, gas_utilization_pct: 33.333333}
+
+  - name: test_blocks_base_fee_conversion
+    description: >
+      Validate base fee conversion from wei to gwei
+
+    model: stg_ethereum__blocks
+    given:
+      - input: source('ethereum', 'blocks')
+        format: dict
+        rows:
+          - {number: 1, base_fee_per_gas: 1}
+          - {number: 2, base_fee_per_gas: 1230642026}
+          - {number: 3, base_fee_per_gas: 1000000000}
+          - {number: 4, base_fee_per_gas: 0}
+          - {number: 5, base_fee_per_gas: null}
+    
+    expect:
+      rows:
+        - {block_number: 1, base_fee_per_gas_wei: 1, base_fee_per_gas_gwei: "0.000000001"}
+        - {block_number: 2, base_fee_per_gas_wei: 1230642026, base_fee_per_gas_gwei: "1.230642026"}
+        - {block_number: 3, base_fee_per_gas_wei: 1000000000, base_fee_per_gas_gwei: "1.000000000"}
+        - {block_number: 4, base_fee_per_gas_wei: 0, base_fee_per_gas_gwei: "0.000000000"}
+        - {block_number: 5, base_fee_per_gas_wei: null, base_fee_per_gas_gwei: null}

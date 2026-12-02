@@ -33,6 +33,9 @@ models:
           - not_null:
               config:
                 severity: error
+          - is_hex_address:
+              config:
+                severity: warn
 
 
       - name: block_number
