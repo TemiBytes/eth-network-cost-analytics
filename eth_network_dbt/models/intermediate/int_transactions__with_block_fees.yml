@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: int_transactions__with_block_fees
+    description: >
+      One row per transaction, joined to its block. Splits each
+      transaction's execution fee into the burned base fee and the
+      priority fee (tip) paid to the block's fee recipient. Ephemeral:
+      built into downstream models as a CTE.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              priority_fee_per_gas_wei >= 0
+              and base_fee_per_gas_wei >= 0
+              and priority_fee_per_gas_wei >= 0
+              and burned_fee_wei >= 0
+              and priority_fee_wei >= 0
+          config:
+            severity: error
+
+    columns:
+      - name: transaction_hash
+        description: Unique hash of the transaction. Primary key.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: fee_recipient_address
+        description: Address that received the priority fee (the block's `miner` field).
+
+      - name: base_fee_per_gas_wei
+        description: Block base fee per gas unit, in wei. Null for blocks before London (EIP-1559).
+
+      - name: base_fee_per_gas_gwei
+        description: Block base fee per gas unit, in gwei.
+
+      - name: is_block_matched
+        description: True when the transaction found its block in stg_ethereum__blocks.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true]
+                quote: false
+              config:
+                severity: error
+          
+
+      - name: priority_fee_per_gas_wei
+        description: Effective gas price minus base fee, per gas unit, in wei.
+        data_tests:
+          - not_null
+
+      - name: priority_fee_per_gas_gwei
+        description: Priority fee per gas unit, in gwei.
+
+
+      - name: burned_fee_wei
+        description: Base fee burned by the transaction (receipt_gas_used × base fee), in wei.
+        data_tests:
+          - not_null
+
+      - name: burned_fee_eth
+        description: Burned base fee, in ETH.
+
+      - name: priority_fee_wei
+        description: Tip paid to the fee recipient (receipt_gas_used × priority fee per gas), in wei.
+        data_tests:
+          - not_null
+
+      - name: priority_fee_eth
+        description: Tip paid to the fee recipient, in ETH.
