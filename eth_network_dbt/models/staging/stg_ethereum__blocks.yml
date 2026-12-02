@@ -11,7 +11,8 @@ models:
 
     data_tests:
       - dbt_utils.expression_is_true:
-          expression: "gas_used <= gas_limit"
+          arguments:
+            expression: "gas_used <= gas_limit"
           config:
             severity: error
 
@@ -119,9 +120,10 @@ models:
           redefining it.
         data_tests:
           - dbt_utils.accepted_range:
-              min_value: 0
-              max_value: 100
-              inclusive: true
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
               config:
                 severity: error
 
