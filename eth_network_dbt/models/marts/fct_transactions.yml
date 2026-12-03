@@ -1,0 +1,166 @@
+version: 2
+
+models:
+  - name: fct_transactions
+    description: >
+      One row per transaction, joined to its block and enriched with the
+      transaction type name. Splits each transaction's execution fee into
+      the burned base fee and the priority fee (tip) paid to the block's
+      fee recipient. Incremental (merge on transaction_hash): each run
+      reprocesses transactions from the latest loaded block_date onward.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              execution_fee_wei is not null
+              and burned_fee_wei is not null
+              and priority_fee_wei is not null
+              and execution_fee_wei = burned_fee_wei + priority_fee_wei
+          config:
+            severity: error
+    config:
+      event_time: block_timestamp
+    
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        description: "{{ doc('transaction_hash') }} Primary key."
+        data_tests:
+          - unique
+          - not_null
+
+      - name: block_number
+        data_type: number(38,0)
+        description: "{{ doc('block_number') }}"
+
+      - name: block_hash
+        data_type: varchar
+        description: "{{ doc('block_hash') }}"
+
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "{{ doc('transaction_index') }}"
+
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        description: "{{ doc('block_timestamp') }}"
+        data_tests:
+          - not_null
+
+      - name: block_date
+        data_type: date
+        description: "{{ doc('block_date') }}"
+        data_tests:
+          - not_null
+
+      - name: from_address
+        data_type: varchar
+        description: "{{ doc('from_address') }}"
+
+      - name: to_address
+        data_type: varchar
+        description: "{{ doc('to_address') }}"
+
+      - name: receipt_contract_address
+        data_type: varchar
+        description: "{{ doc('receipt_contract_address') }}"
+
+      - name: fee_recipient_address
+        data_type: varchar
+        description: "{{ doc('fee_recipient_address') }}"
+
+      - name: transaction_type
+        data_type: number(38,0)
+        description: "{{ doc('transaction_type') }}"
+
+      - name: transaction_type_name
+        data_type: varchar
+        description: "{{ doc('transaction_type_name') }} 'Unknown' when the type has no match in the transaction_types seed."
+        data_tests:
+          - not_null
+
+      - name: is_successful
+        data_type: boolean
+        description: "{{ doc('is_successful') }}"
+
+      - name: gas_limit
+        data_type: number(38,0)
+        description: "{{ doc('transaction_gas_limit') }}"
+
+      - name: receipt_gas_used
+        data_type: number(38,0)
+        description: "{{ doc('receipt_gas_used') }}"
+
+      - name: effective_gas_price_wei
+        data_type: number(38,0)
+        description: "{{ doc('effective_gas_price_wei') }}"
+
+      - name: effective_gas_price_gwei
+        data_type: number(38,9)
+        description: "{{ doc('effective_gas_price_gwei') }}"
+
+      - name: base_fee_per_gas_wei
+        data_type: number(38,0)
+        description: "{{ doc('base_fee_per_gas_wei') }}"
+
+      - name: base_fee_per_gas_gwei
+        data_type: number(38,9)
+        description: "{{ doc('base_fee_per_gas_gwei') }}"
+
+      - name: priority_fee_per_gas_wei
+        data_type: number(38,0)
+        description: "{{ doc('priority_fee_per_gas_wei') }}"
+
+      - name: priority_fee_per_gas_gwei
+        data_type: number(38,9)
+        description: "{{ doc('priority_fee_per_gas_gwei') }}"
+
+      - name: transaction_value_eth_approx
+        data_type: float
+        description: "{{ doc('transaction_value_eth_approx') }}"
+
+      - name: execution_fee_wei
+        data_type: number(38,0)
+        description: "{{ doc('execution_fee_wei') }}"
+        data_tests:
+          - not_null
+
+      - name: execution_fee_eth
+        data_type: number(38,18)
+        description: "{{ doc('execution_fee_eth') }}"
+
+      - name: burned_fee_wei
+        data_type: number(38,0)
+        description: "{{ doc('burned_fee_wei') }}"
+
+      - name: burned_fee_eth
+        data_type: number(38,18)
+        description: "{{ doc('burned_fee_eth') }}"
+
+      - name: priority_fee_wei
+        data_type: number(38,0)
+        description: "{{ doc('priority_fee_wei') }}"
+
+      - name: priority_fee_eth
+        data_type: number(38,18)
+        description: "{{ doc('priority_fee_eth') }}"
+
+      - name: is_block_matched
+        data_type: boolean
+        description: "{{ doc('is_block_matched') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true]
+                quote: false
+              config:
+                severity: error
+
+      - name: _loaded_at
+        data_type: timestamp_ltz
+        description: "{{ doc('_loaded_at') }}"
+
+      - name: last_modified
+        data_type: timestamp_ntz
+        description: "{{ doc('last_modified') }}"

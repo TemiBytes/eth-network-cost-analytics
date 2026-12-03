@@ -25,10 +25,7 @@ models:
     columns:
       - name: contract_address
         data_type: varchar
-        description: >
-          Ethereum contract address from the raw address field.
-          Together with block_number, it uniquely identifies
-          a consolidated contract observation.
+        description: "{{ doc('contract_address') }}"
         data_tests:
           - not_null:
               config:
@@ -40,8 +37,7 @@ models:
 
       - name: block_number
         data_type: number(38,0)
-        description: >
-          Number of the block associated with the contract observation.
+        description: "{{ doc('block_number') }}"
         data_tests:
           - not_null:
               config:
@@ -49,8 +45,7 @@ models:
 
       - name: block_hash
         data_type: varchar
-        description: >
-          Hash of the block associated with the contract observation.
+        description: "{{ doc('block_hash') }}"
         data_tests:
           - not_null:
               config:
@@ -58,9 +53,7 @@ models:
 
       - name: block_timestamp
         data_type: timestamp_ntz
-        description: >
-          UTC timestamp of the block associated with the
-          contract observation.
+        description: "{{ doc('block_timestamp') }}"
         data_tests:
           - not_null:
               config:
@@ -68,10 +61,7 @@ models:
 
       - name: block_date
         data_type: date
-        description: >
-          UTC calendar date of the contract observation,
-          derived from block_timestamp.
-          Used for daily aggregations.
+        description: "{{ doc('block_date') }}"
         data_tests:
           - not_null:
               config:
@@ -79,28 +69,20 @@ models:
 
       - name: partition_date
         data_type: date
-        description: >
-          Date of the raw `date=` file partition the row was loaded from.
-          Kept for lineage and reconciliation only. It should match block_date.
+        description: "{{ doc('partition_date') }}"
 
       - name: last_modified
         data_type: timestamp_ntz
-        description: >
-          Modification timestamp supplied by the upstream AWS dataset.
-          Its precise modification semantics remain unverified.
-          Used to prioritize records during deduplication.
+        description: "{{ doc('last_modified') }} Its precise modification semantics remain unverified. Used to prioritize records during deduplication."
 
       - name: _source_file
         data_type: varchar
-        description: Path of the staged file the row was loaded from.
+        description: "{{ doc('_source_file') }}"
 
       - name: _file_last_modified
         data_type: timestamp_ntz
-        description: Last-modified time of the staged source file.
+        description: "{{ doc('_file_last_modified') }}"
 
       - name: _loaded_at
         data_type: timestamp_ltz
-        description: >
-          Timestamp at which Snowflake started scanning the source
-          file during ingestion. Used for freshness monitoring,
-          lineage and deduplication.
+        description: "{{ doc('_loaded_at') }} Specifically, the time Snowflake started scanning the source file during ingestion. Also used for lineage and deduplication."

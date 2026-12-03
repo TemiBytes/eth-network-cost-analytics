@@ -62,7 +62,7 @@ sources:
                     severity: error
 
           - name: block_number
-            description: Number of the block containing the transaction.
+            description: "{{ doc('block_number') }}"
             data_tests:
               - not_null:
                   config:
@@ -77,9 +77,7 @@ sources:
                     severity: error
 
           - name: receipt_status
-            description: >
-              Indicates whether transaction execution succeeded (1)
-              or failed (0).
+            description: "{{ doc('receipt_status') }}"
             data_tests:
               - not_null:
                   config:
@@ -94,10 +92,7 @@ sources:
                     severity: error
 
           - name: transaction_type
-            description: >
-              Identifies the Ethereum transaction envelope type,
-              including legacy, access list, dynamic fee,
-              blob and set code transactions.
+            description: "{{ doc('transaction_type') }}"
             data_tests:
               # Detect unfamiliar transaction types without blocking
               # downstream models when new types are introduced.
@@ -138,7 +133,7 @@ sources:
                     severity: error
 
           - name: block_number
-            description: Block associated with the contract observation.
+            description: "{{ doc('block_number') }}"
             data_tests:
               # Every contract observation must reference a block.
               - not_null:
