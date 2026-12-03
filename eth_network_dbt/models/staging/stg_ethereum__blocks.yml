@@ -21,7 +21,7 @@ models:
 
     columns:
       - name: block_number
-        description: Sequential height of the block in the chain. Primary key.
+        description: "{{ doc('block_number') }} Primary key."
         data_tests:
           # Block number is the grain of this model.
           - not_null:
@@ -32,7 +32,7 @@ models:
                 severity: error
 
       - name: block_hash
-        description: Keccak-256 hash of the block header. Uniquely identifies the block.
+        description: "{{ doc('block_hash') }}"
         data_tests:
           # A duplicate hash would indicate duplicated ingestion of the same block.
           - not_null:
@@ -43,9 +43,7 @@ models:
                 severity: error
 
       - name: block_timestamp
-        description: >
-          UTC time at which the block was produced (timestamp_ntz).
-          Used as the event_time for microbatch and sample-mode filtering.
+        description: "{{ doc('block_timestamp') }} Used as the event_time for microbatch and sample-mode filtering."
         data_tests:
           # Required for event_time filtering and all time-series analysis.
           - not_null:
@@ -53,10 +51,7 @@ models:
                 severity: error
 
       - name: fee_recipient_address
-        description: >
-          Address that received the block's priority fees (the `miner`
-          field in the raw data). Pre-Merge this was the miner; post-Merge
-          it is the fee recipient set by the validator.
+        description: "{{ doc('fee_recipient_address') }}"
         data_tests:
           - not_null:
               config:
@@ -66,20 +61,16 @@ models:
                 severity: warn
 
       - name: block_size_bytes
-        description: Size of the block in bytes.
+        description: "{{ doc('block_size_bytes') }}"
 
       - name: difficulty
-        description: >
-          Proof-of-work difficulty target for the block. Always 0 for
-          blocks produced after the Merge (proof of stake).
+        description: "{{ doc('difficulty') }}"
 
       - name: nonce
-        description: >
-          Proof-of-work nonce (hex string). Always zero for blocks
-          produced after the Merge.
+        description: "{{ doc('block_nonce') }}"
 
       - name: gas_used
-        description: Total gas consumed by all transactions in the block.
+        description: "{{ doc('gas_used') }}"
         data_tests:
           # Core input to gas utilization and cost metrics.
           - not_null:
@@ -88,7 +79,7 @@ models:
 
 
       - name: gas_limit
-        description: Maximum gas allowed in the block, set by the block producer.
+        description: "{{ doc('block_gas_limit') }}"
         data_tests:
           # Denominator of gas_utilization_pct.
           - not_null:
@@ -96,28 +87,13 @@ models:
                 severity: error
 
       - name: base_fee_per_gas_wei
-        description: >
-          Protocol base fee per unit of gas in wei, burned under EIP-1559.
-          Exact integer value from the raw base_fee_per_gas; use this column
-          for all fee arithmetic (e.g. burned fee = receipt_gas_used *
-          base_fee_per_gas_wei). Null for blocks before the London hard fork
-          (block 12,965,000).
+        description: "{{ doc('base_fee_per_gas_wei') }}"
 
       - name: base_fee_per_gas_gwei
-        description: >
-          Base fee per unit of gas in gwei, for readability only. Derived as
-          base_fee_per_gas_wei * 1e-9 and cast to number(38, 9), which is
-          lossless. Do not sum or multiply this column; use
-          base_fee_per_gas_wei. Null before London (block 12,965,000).
+        description: "{{ doc('base_fee_per_gas_gwei') }}"
 
       - name: gas_utilization_pct
-        description: >
-          Percentage of the block's gas limit consumed
-          (100 * gas_used / gas_limit). Null when gas_limit is 0.
-          Values above 50 indicate demand above the EIP-1559 target,
-          which pushes the next block's base fee up. A derived metric kept
-          in staging by decision (ED-021); fct_blocks reuses it rather than
-          redefining it.
+        description: "{{ doc('gas_utilization_pct') }}"
         data_tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -128,23 +104,21 @@ models:
                 severity: error
 
       - name: transaction_count
-        description: Number of transactions included in the block.
+        description: "{{ doc('transaction_count') }}"
         data_tests:
           - not_null:
               config:
                 severity: error
 
       - name: parent_hash
-        description: Hash of the preceding block. Links each block to its parent.
+        description: "{{ doc('parent_hash') }}"
         data_tests:
           - not_null:
               config:
                 severity: error
 
       - name: block_date
-        description: >
-          UTC calendar date of the block, derived from block_timestamp.
-          This is the event date used for all daily aggregations.
+        description: "{{ doc('block_date') }}"
         data_tests:
           # Used for daily aggregations.
           - not_null:
@@ -152,38 +126,34 @@ models:
                 severity: error
 
       - name: partition_date
-        description: >
-          Date of the raw `date=` file partition the row was loaded from,
-          cast to date. Kept for lineage and reconciliation only; the
-          singular test assert_stg_blocks_block_date_matches_partition
-          checks it agrees with block_date.
+        description: "{{ doc('partition_date') }} The singular test assert_stg_blocks_block_date_matches_partition checks it agrees with block_date."
 
       - name: last_modified
-        description: Time the record was last modified in the upstream AWS public dataset.
+        description: "{{ doc('last_modified') }}"
 
       - name: extra_data
-        description: Arbitrary hex data set by the block producer (often a client or builder tag).
+        description: "{{ doc('extra_data') }}"
 
       - name: logs_bloom
-        description: Bloom filter over the logs emitted by the block's transactions.
+        description: "{{ doc('logs_bloom') }}"
 
       - name: state_root
-        description: Root hash of the world state trie after the block is applied.
+        description: "{{ doc('state_root') }}"
 
       - name: receipts_root
-        description: Root hash of the transaction receipts trie for the block.
+        description: "{{ doc('receipts_root') }}"
 
       - name: transactions_root
-        description: Root hash of the transactions trie for the block.
+        description: "{{ doc('transactions_root') }}"
 
       - name: sha3_uncles
-        description: Hash of the block's uncle (ommer) list. Constant empty-list hash post-Merge.
+        description: "{{ doc('sha3_uncles') }}"
 
       - name: _source_file
-        description: Path of the staged file the row was loaded from.
+        description: "{{ doc('_source_file') }}"
 
       - name: _file_last_modified
-        description: Last-modified time of the staged source file.
+        description: "{{ doc('_file_last_modified') }}"
 
       - name: _loaded_at
-        description: Time the row was loaded into Snowflake. Used for source freshness.
+        description: "{{ doc('_loaded_at') }}"

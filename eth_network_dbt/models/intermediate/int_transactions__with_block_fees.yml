@@ -13,7 +13,6 @@ models:
             expression: >
               priority_fee_per_gas_wei >= 0
               and base_fee_per_gas_wei >= 0
-              and priority_fee_per_gas_wei >= 0
               and burned_fee_wei >= 0
               and priority_fee_wei >= 0
           config:
@@ -21,22 +20,22 @@ models:
 
     columns:
       - name: transaction_hash
-        description: Unique hash of the transaction. Primary key.
+        description: "{{ doc('transaction_hash') }} Primary key."
         data_tests:
           - not_null
           - unique
 
       - name: fee_recipient_address
-        description: Address that received the priority fee (the block's `miner` field).
+        description: "{{ doc('fee_recipient_address') }}"
 
       - name: base_fee_per_gas_wei
-        description: Block base fee per gas unit, in wei. Null for blocks before London (EIP-1559).
+        description: "{{ doc('base_fee_per_gas_wei') }}"
 
       - name: base_fee_per_gas_gwei
-        description: Block base fee per gas unit, in gwei.
+        description: "{{ doc('base_fee_per_gas_gwei') }}"
 
       - name: is_block_matched
-        description: True when the transaction found its block in stg_ethereum__blocks.
+        description: "{{ doc('is_block_matched') }}"
         data_tests:
           - not_null
           - accepted_values:
@@ -48,26 +47,26 @@ models:
           
 
       - name: priority_fee_per_gas_wei
-        description: Effective gas price minus base fee, per gas unit, in wei.
+        description: "{{ doc('priority_fee_per_gas_wei') }}"
         data_tests:
           - not_null
 
       - name: priority_fee_per_gas_gwei
-        description: Priority fee per gas unit, in gwei.
+        description: "{{ doc('priority_fee_per_gas_gwei') }}"
 
 
       - name: burned_fee_wei
-        description: Base fee burned by the transaction (receipt_gas_used × base fee), in wei.
+        description: "{{ doc('burned_fee_wei') }}"
         data_tests:
           - not_null
 
       - name: burned_fee_eth
-        description: Burned base fee, in ETH.
+        description: "{{ doc('burned_fee_eth') }}"
 
       - name: priority_fee_wei
-        description: Tip paid to the fee recipient (receipt_gas_used × priority fee per gas), in wei.
+        description: "{{ doc('priority_fee_wei') }}"
         data_tests:
           - not_null
 
       - name: priority_fee_eth
-        description: Tip paid to the fee recipient, in ETH.
+        description: "{{ doc('priority_fee_eth') }}"

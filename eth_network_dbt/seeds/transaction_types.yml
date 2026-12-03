@@ -10,16 +10,14 @@ seeds:
     columns:
       - name: transaction_type
         data_type: number(38,0)
-        description: >
-          Unique identifier for the Ethereum transaction type.
+        description: "{{ doc('transaction_type') }}"
         data_tests:
           - not_null
           - unique
 
       - name: transaction_type_name
         data_type: varchar
-        description: >
-          Human-readable name of the Ethereum transaction type.
+        description: "{{ doc('transaction_type_name') }}"
         data_tests:
           - not_null
           
