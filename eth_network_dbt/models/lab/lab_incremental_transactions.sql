@@ -12,6 +12,8 @@
 }}
 
 {% set batch = var('lab_batch', 1) %}
+{% set lookback_days = var('lab_lookback_days', 0) %}
+{% set backfill_date = var('lab_backfill_date', none) %}
 
 with incoming_transactions as (
 
@@ -63,6 +65,18 @@ with incoming_transactions as (
             ('tx_004', '2026-11-16', 400)
         as t(transaction_hash, block_date, execution_fee_wei)
 
+    {% elif batch == 7 %}
+
+        select *
+        from values
+            ('tx_001', '2026-11-09', 150),
+            ('tx_002', '2026-11-10', 200),
+            ('tx_003', '2026-11-15', 300),
+            ('tx_004', '2026-11-16', 400),
+            ('tx_005', '2026-11-14', 50),
+            ('tx_006', '2026-11-15', 60)
+        as t(transaction_hash, block_date, execution_fee_wei)
+
     {% else %}
 
         {{ exceptions.raise_compiler_error(
@@ -78,3 +92,22 @@ select
     block_date::date as block_date,
     execution_fee_wei::number(38,0) as execution_fee_wei
 from incoming_transactions
+{% if batch == 7 and is_incremental() %}
+
+    where (
+        block_date::date >= (
+            select coalesce(
+                dateadd(day, -{{ lookback_days | int | abs }}, max(block_date)),
+                '1900-01-01'::date
+            )
+            from {{ this }}
+        )
+
+        {% if backfill_date is not none %}
+
+            or block_date::date = '{{ backfill_date }}'::date
+
+        {% endif %}
+    )
+
+{% endif %}
