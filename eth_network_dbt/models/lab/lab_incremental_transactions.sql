@@ -7,6 +7,7 @@
         on_schema_change='fail',
         merge_update_columns=var('lab_update_columns', none),
         merge_exclude_columns=var('lab_exclude_columns', none),
+        incremental_predicates=var('lab_predicates', []),
         tags=['lab']
     )
 }}
