@@ -7,6 +7,17 @@
     )
 }}
 
+{% set lookback_days = var('transaction_lookback_days', 2) %}
+{% set backfill_date = var('transaction_backfill_date', none) %}
+
+{% if lookback_days is not integer or lookback_days < 0 %}
+
+    {{ exceptions.raise_compiler_error(
+        'transaction_lookback_days must be a non-negative integer.'
+    ) }}
+
+{% endif %}
+
 with transactions as (
     select 
         *
@@ -14,8 +25,19 @@ with transactions as (
 
     {% if is_incremental() %}
 
-     where block_date >= (select coalesce(max(block_date),'1900-01-01'::date) from {{ this }} )
+    where (
+        block_date >= (
+            select coalesce(
+                dateadd(day, -{{ lookback_days }}, max(block_date)),
+                '1900-01-01'::date
+            )
+            from {{ this }}
+        )
 
+        {% if backfill_date is not none %}
+            or block_date = '{{ backfill_date }}'::date
+        {% endif %}
+    )
     {% endif %}
 ),
 transaction_types as (

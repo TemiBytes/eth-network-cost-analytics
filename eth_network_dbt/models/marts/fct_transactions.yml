@@ -3,11 +3,17 @@ version: 2
 models:
   - name: fct_transactions
     description: >
-      One row per transaction, joined to its block and enriched with the
-      transaction type name. Splits each transaction's execution fee into
-      the burned base fee and the priority fee (tip) paid to the block's
-      fee recipient. Incremental (merge on transaction_hash): each run
-      reprocesses transactions from the latest loaded block_date onward.
+      One row per Ethereum transaction, enriched with block fee
+      information and transaction type classification.
+      Materialized incrementally using merge on transaction_hash.
+
+      Incremental runs use a configurable event date lookback
+      window, defaulting to two days before the maximum
+      processed block date. An optional historical backfill date
+      allows additional records to be reprocessed.
+
+      Historical corrections outside the processing window
+      require explicit backfills or a full refresh.
     data_tests:
       - dbt_utils.expression_is_true:
           arguments:
