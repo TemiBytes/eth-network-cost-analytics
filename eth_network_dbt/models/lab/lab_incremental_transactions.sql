@@ -4,10 +4,11 @@
         materialized='incremental',
         incremental_strategy=var('lab_strategy', 'merge'),
         unique_key='transaction_hash',
-        on_schema_change='fail',
         merge_update_columns=var('lab_update_columns', none),
         merge_exclude_columns=var('lab_exclude_columns', none),
         incremental_predicates=var('lab_predicates', []),
+        on_schema_change=var('lab_schema_change', 'fail'),
+        full_refresh=var('lab_full_refresh', none),
         tags=['lab']
     )
 }}
@@ -15,6 +16,7 @@
 {% set batch = var('lab_batch', 1) %}
 {% set lookback_days = var('lab_lookback_days', 0) %}
 {% set backfill_date = var('lab_backfill_date', none) %}
+{% set schema_version = var('lab_schema_version', 1) %}
 
 with incoming_transactions as (
 
@@ -92,6 +94,14 @@ select
     transaction_hash::varchar as transaction_hash,
     block_date::date as block_date,
     execution_fee_wei::number(38,0) as execution_fee_wei
+
+    {% if schema_version == 2 %}
+
+        , {{ wei_to_eth('execution_fee_wei') }}
+            as execution_fee_eth
+
+    {% endif %}
+
 from incoming_transactions
 {% if batch == 7 and is_incremental() %}
 

@@ -1,0 +1,104 @@
+unit_tests:
+  - name: test_fct_transactions_full_refresh
+    description: >
+      Validate that all incoming transactions are processed
+      when incremental filtering is disabled. Also validates
+      transaction type enrichment and the Unknown fallback.
+    model: fct_transactions
+    overrides:
+      macros:
+        # unit test this model in "full refresh" mode
+        is_incremental: false 
+    given:
+      - input: ref('int_transactions__with_block_fees')
+        format: sql
+        fixture: fct_transactions_input
+
+      - input: ref('transaction_types')
+        format: dict
+        rows:
+          - {transaction_type: 0, transaction_type_name: Legacy}
+          - {transaction_type: 2, transaction_type_name: Dynamic Fee}
+
+    expect:
+      rows:
+        - {transaction_hash: tx_001, execution_fee_wei: 150, transaction_type_name: Legacy}
+        - {transaction_hash: tx_002, execution_fee_wei: 250, transaction_type_name: Dynamic Fee}
+        - {transaction_hash: tx_003, execution_fee_wei: 300, transaction_type_name: Dynamic Fee}
+        - {transaction_hash: tx_004, execution_fee_wei: 400, transaction_type_name: Unknown}
+
+  - name: test_fct_transactions_incremental_lookback
+    description: >
+      Validate that incremental execution includes transactions
+      within and after the configured lookback window while
+      excluding older transactions.
+    model: fct_transactions
+    overrides:
+      macros:
+        # unit test this model in "full refresh" mode
+        is_incremental: true
+      vars:
+        transaction_lookback_days: 2 
+        transaction_backfill_date: null
+    given:
+      - input: ref('int_transactions__with_block_fees')
+        format: sql
+        fixture: fct_transactions_input
+
+      - input: ref('transaction_types')
+        format: dict
+        rows:
+          - {transaction_type: 0, transaction_type_name: Legacy}
+          - {transaction_type: 2, transaction_type_name: Dynamic Fee}
+      
+      - input: this
+        format: dict
+        rows:
+          - {transaction_hash: tx_001, block_date: "2026-11-09"}
+          - {transaction_hash: tx_003, block_date: "2026-11-15"}
+
+    expect:
+      rows:
+        - {transaction_hash: tx_002, execution_fee_wei: 250, transaction_type_name: Dynamic Fee}
+        - {transaction_hash: tx_003, execution_fee_wei: 300, transaction_type_name: Dynamic Fee}
+        - {transaction_hash: tx_004, execution_fee_wei: 400, transaction_type_name: Unknown}
+
+  - name: test_fct_transactions_historical_backfill
+    description: >
+      Validate that an explicitly requested historical backfill
+      date is processed alongside the normal incremental
+      lookback window.
+
+    model: fct_transactions
+
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        transaction_lookback_days: 2
+        transaction_backfill_date: "2026-11-09"
+
+    given:
+      - input: ref('int_transactions__with_block_fees')
+        format: sql
+        fixture: fct_transactions_input
+
+      - input: ref('transaction_types')
+        format: dict
+        rows:
+          - {transaction_type: 0, transaction_type_name: Legacy}
+          - {transaction_type: 2, transaction_type_name: Dynamic Fee}
+
+      - input: this
+        format: dict
+        rows:
+          - {transaction_hash: tx_001, block_date: "2026-11-09"}
+          - {transaction_hash: tx_003, block_date: "2026-11-15"}
+
+    expect:
+      rows:
+        - {transaction_hash: tx_001, execution_fee_wei: 150, transaction_type_name: Legacy}
+        - {transaction_hash: tx_002, execution_fee_wei: 250, transaction_type_name: Dynamic Fee}
+        - {transaction_hash: tx_003, execution_fee_wei: 300, transaction_type_name: Dynamic Fee}
+        - {transaction_hash: tx_004, execution_fee_wei: 400, transaction_type_name: Unknown}
+
