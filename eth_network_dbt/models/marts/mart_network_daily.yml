@@ -1,0 +1,135 @@
+version: 2
+
+models:
+  - name: mart_network_daily
+    description: >
+      Daily summary of Ethereum network activity,
+      congestion and transaction execution costs.
+      One row per UTC calendar day.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              successful_transactions + failed_transactions = total_transactions
+              and total_burned_fee_wei + total_priority_fee_wei = total_execution_fee_wei
+              and total_gas_used <= total_gas_limit
+          config:
+            severity: error
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: block_date
+        data_type: date
+        description: "{{ doc('block_date') }}"
+        data_tests:
+          - unique
+          - not_null
+        constraints:
+          - type: not_null
+          - type: primary_key
+
+      - name: total_hours
+        data_type: number(38,0)
+        description: "{{ doc('total_hours') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 24
+        constraints:
+          - type: not_null
+
+      - name: total_blocks
+        data_type: number(38,0)
+        description: "{{ doc('total_blocks') }}"
+        constraints:
+          - type: not_null
+
+      - name: total_transactions
+        data_type: number(38,0)
+        description: "{{ doc('total_transactions') }}"
+        constraints:
+          - type: not_null
+
+      - name: successful_transactions
+        data_type: number(38,0)
+        description: "{{ doc('successful_transactions') }}"
+        constraints:
+          - type: not_null
+
+      - name: failed_transactions
+        data_type: number(38,0)
+        description: "{{ doc('failed_transactions') }}"
+        constraints:
+          - type: not_null
+
+      - name: transaction_failure_rate_pct
+        data_type: number(9,6)
+        description: "{{ doc('transaction_failure_rate_pct') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+
+      - name: total_gas_used
+        data_type: number(38,0)
+        description: "{{ doc('gas_used') }} Summed over all blocks in the day."
+        constraints:
+          - type: not_null
+
+      - name: total_gas_limit
+        data_type: number(38,0)
+        description: "{{ doc('block_gas_limit') }} Summed over all blocks in the day."
+        constraints:
+          - type: not_null
+
+      - name: gas_utilization_pct
+        data_type: number(9,6)
+        description: "{{ doc('total_gas_utilization_pct') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+
+      - name: total_execution_fee_wei
+        data_type: number(38,0)
+        description: "{{ doc('execution_fee_wei') }} Summed over all transactions in the day."
+        constraints:
+          - type: not_null
+
+      - name: total_execution_fee_eth
+        data_type: number(38,18)
+        description: "{{ doc('execution_fee_eth') }} Summed over all transactions in the day."
+        constraints:
+          - type: not_null
+
+      - name: total_burned_fee_wei
+        data_type: number(38,0)
+        description: "{{ doc('burned_fee_wei') }} Summed over all transactions in the day."
+        constraints:
+          - type: not_null
+
+      - name: total_burned_fee_eth
+        data_type: number(38,18)
+        description: "{{ doc('burned_fee_eth') }} Summed over all transactions in the day."
+        constraints:
+          - type: not_null
+
+      - name: total_priority_fee_wei
+        data_type: number(38,0)
+        description: "{{ doc('priority_fee_wei') }} Summed over all transactions in the day."
+        constraints:
+          - type: not_null
+
+      - name: total_priority_fee_eth
+        data_type: number(38,18)
+        description: "{{ doc('priority_fee_eth') }} Summed over all transactions in the day."
+        constraints:
+          - type: not_null
+
+      - name: avg_execution_fee_eth
+        data_type: number(38,18)
+        description: "{{ doc('avg_execution_fee_eth') }}"
