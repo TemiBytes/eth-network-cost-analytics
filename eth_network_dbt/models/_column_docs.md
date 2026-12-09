@@ -303,6 +303,49 @@ Root hash of the transactions trie for the block.
 Hash of the block's uncle (ommer) list. Constant empty-list hash post-Merge.
 {% enddocs %}
 
+<!-- ===================== Aggregated network metrics ===================== -->
+
+{% docs total_hours %}
+Number of UTC hours in the day that had at least one block.
+Normally 24; a lower number points to missing data.
+{% enddocs %}
+
+{% docs total_blocks %}
+Number of blocks produced in the period.
+{% enddocs %}
+
+{% docs total_transactions %}
+Number of transactions in the period's blocks. 0 when there are none.
+{% enddocs %}
+
+{% docs successful_transactions %}
+Number of transactions in the period that succeeded.
+{% enddocs %}
+
+{% docs failed_transactions %}
+Number of transactions in the period that failed.
+Failed transactions still pay fees.
+{% enddocs %}
+
+{% docs transaction_failure_rate_pct %}
+Share of transactions that failed, as a percentage
+(100 * failed_transactions / total_transactions).
+Null when there are no transactions.
+{% enddocs %}
+
+{% docs total_gas_utilization_pct %}
+Share of available gas that was used, as a percentage
+(100 * total_gas_used / total_gas_limit). Worked out from the
+totals, not by averaging per-block values. Null when
+total_gas_limit is 0.
+{% enddocs %}
+
+{% docs avg_execution_fee_eth %}
+Average fee paid per transaction, in ETH
+(total_execution_fee_eth / total_transactions).
+Null when there are no transactions.
+{% enddocs %}
+
 <!-- ===================== Ingestion metadata ===================== -->
 
 {% docs last_modified %}
