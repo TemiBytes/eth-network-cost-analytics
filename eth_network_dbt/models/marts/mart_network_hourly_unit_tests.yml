@@ -1,0 +1,66 @@
+unit_tests:
+  - name: test_mart_network_hourly_no_fanout_and_ratio_of_sums
+    description: >
+      Hour 10:00 has two blocks with different gas limits and three
+      transactions. Block and gas totals must not be inflated by the
+      join (no fanout). gas_utilization_pct must be the ratio of hourly
+      sums (100 / 400 = 25%), not the average of the block percentages
+      ((90% + 3.33%) / 2 = 46.67%). Hour 11:00 has a block and no
+      transactions: counts and fees are 0, and the failure rate and
+      average fee are null.
+    model: mart_network_hourly
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('stg_ethereum__blocks')
+        format: dict
+        rows:
+          - {block_number: 1, block_timestamp: '2026-10-01 10:05:00', gas_used: 90, gas_limit: 100}
+          - {block_number: 2, block_timestamp: '2026-10-01 10:45:00', gas_used: 10, gas_limit: 300}
+          - {block_number: 3, block_timestamp: '2026-10-01 11:15:00', gas_used: 0, gas_limit: 100}
+
+      - input: ref('fct_transactions')
+        format: dict
+        rows:
+          - {transaction_hash: tx_1, block_timestamp: '2026-10-01 10:05:00', is_successful: true, execution_fee_wei: 1000000000000000000, burned_fee_wei: 600000000000000000, priority_fee_wei: 400000000000000000}
+          - {transaction_hash: tx_2, block_timestamp: '2026-10-01 10:05:00', is_successful: true, execution_fee_wei: 2000000000000000000, burned_fee_wei: 1200000000000000000, priority_fee_wei: 800000000000000000}
+          - {transaction_hash: tx_3, block_timestamp: '2026-10-01 10:45:00', is_successful: false, execution_fee_wei: 3000000000000000000, burned_fee_wei: 1800000000000000000, priority_fee_wei: 1200000000000000000}
+
+    expect:
+      rows:
+        - block_hour: '2026-10-01 10:00:00'
+          block_date: '2026-10-01'
+          total_blocks: 2
+          total_transactions: 3
+          successful_transactions: 2
+          failed_transactions: 1
+          transaction_failure_rate_pct: 33.333333
+          total_gas_used: 100
+          total_gas_limit: 400
+          gas_utilization_pct: 25
+          total_execution_fee_wei: 6000000000000000000
+          total_execution_fee_eth: 6
+          total_burned_fee_wei: 3600000000000000000
+          total_burned_fee_eth: 3.6
+          total_priority_fee_wei: 2400000000000000000
+          total_priority_fee_eth: 2.4
+          avg_execution_fee_eth: 2
+
+        - block_hour: '2026-10-01 11:00:00'
+          block_date: '2026-10-01'
+          total_blocks: 1
+          total_transactions: 0
+          successful_transactions: 0
+          failed_transactions: 0
+          transaction_failure_rate_pct: null
+          total_gas_used: 0
+          total_gas_limit: 100
+          gas_utilization_pct: 0
+          total_execution_fee_wei: 0
+          total_execution_fee_eth: 0
+          total_burned_fee_wei: 0
+          total_burned_fee_eth: 0
+          total_priority_fee_wei: 0
+          total_priority_fee_eth: 0
+          avg_execution_fee_eth: null

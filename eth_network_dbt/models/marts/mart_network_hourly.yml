@@ -1,0 +1,171 @@
+version: 2
+
+models:
+  - name: mart_network_hourly
+    description: >
+      One row per UTC hour that produced at least one block. Summarises
+      Ethereum network activity, congestion, transaction failures and
+      execution costs.
+
+      Blocks and transactions are each aggregated to the hour before
+      they are joined, so the one-to-many block-to-transaction
+      relationship cannot inflate block or gas totals. The block
+      aggregation is the reporting spine: hours with blocks but no
+      transactions report zero counts and fees, with a null failure
+      rate and average fee.
+
+      Every percentage and average is a ratio of hourly sums, never an
+      average of per-block or per-transaction ratios. Monetary totals
+      are summed in exact wei and converted to ETH once, after
+      aggregation.
+
+      Built with the microbatch strategy in daily batches,
+      with a lookback of two preceding batches to accommodate
+      late-arriving data. Historical corrections outside this
+      window require an explicit batch backfill after the
+      upstream fact model has been updated.
+      `dbt run -s mart_network_hourly --event-time-start <date> --event-time-end <date>`.
+      The singular test assert_mart_network_hourly_transactions_reconcile
+      flags hours that disagree with fct_transactions.
+
+
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "successful_transactions + failed_transactions = total_transactions"
+          config:
+            severity: error
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "total_execution_fee_wei = total_burned_fee_wei + total_priority_fee_wei"
+          config:
+            severity: error
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "total_gas_used <= total_gas_limit"
+          config:
+            severity: error
+
+    columns:
+      - name: block_hour
+        description: >
+          UTC hour, block_timestamp truncated to the hour. Primary key and
+          the microbatch event_time.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - unique:
+              config:
+                severity: error
+
+      - name: block_date
+        description: "{{ doc('block_date') }} Calendar date of block_hour."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: total_blocks
+        description: Number of blocks produced in the hour.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: total_transactions
+        description: Number of transactions in the hour's blocks. 0 when the hour has no transactions.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: successful_transactions
+        description: Number of transactions in the hour where is_successful is true.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: failed_transactions
+        description: Number of transactions in the hour where is_successful is false.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: transaction_failure_rate_pct
+        description: >
+          100 * failed_transactions / total_transactions for the hour.
+          Null when the hour has no transactions.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+              config:
+                severity: error
+
+      - name: total_gas_used
+        description: "{{ doc('gas_used') }} Summed over all blocks in the hour."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: total_gas_limit
+        description: "{{ doc('block_gas_limit') }} Summed over all blocks in the hour."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: gas_utilization_pct
+        description: >
+          100 * total_gas_used / total_gas_limit for the hour. Calculated
+          from hourly sums, not by averaging the per-block gas_utilization_pct.
+          Null when total_gas_limit is 0.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+              config:
+                severity: error
+
+      - name: total_execution_fee_wei
+        description: "{{ doc('execution_fee_wei') }} Summed over all transactions in the hour; 0 when there are none."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: total_execution_fee_eth
+        description: total_execution_fee_wei converted to ETH and cast to number(38, 18).
+
+      - name: total_burned_fee_wei
+        description: "{{ doc('burned_fee_wei') }} Summed over all transactions in the hour; 0 when there are none."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: total_burned_fee_eth
+        description: total_burned_fee_wei converted to ETH and cast to number(38, 18).
+
+      - name: total_priority_fee_wei
+        description: "{{ doc('priority_fee_wei') }} Summed over all transactions in the hour; 0 when there are none."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: total_priority_fee_eth
+        description: total_priority_fee_wei converted to ETH and cast to number(38, 18).
+
+      - name: avg_execution_fee_eth
+        description: >
+          total_execution_fee_eth / total_transactions for the hour.
+          Null when the hour has no transactions.
