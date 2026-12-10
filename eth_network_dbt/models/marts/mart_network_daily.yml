@@ -15,9 +15,14 @@ models:
               and total_gas_used <= total_gas_limit
           config:
             severity: error
+
+    latest_version: 2
     config:
       contract:
         enforced: true
+
+    # Base column spec shared by every version. Each version below inherits it
+    # via `include: all` and then adds or excludes columns as needed.
     columns:
       - name: block_date
         data_type: date
@@ -133,3 +138,41 @@ models:
       - name: avg_execution_fee_eth
         data_type: number(38,18)
         description: "{{ doc('avg_execution_fee_eth') }}"
+
+    # Model versions. Each `v` maps to a SQL file named mart_network_daily_v<n>.sql.
+    # The contract is enforced on every version, so renaming or removing a column
+    # is a breaking change: it ships as a new version rather than an in-place edit,
+    # giving downstream consumers time to migrate.
+    versions:
+      # v1: the original shape of the model.
+      - v: 1
+        description: >
+          Original daily network mart.
+          Consumers should migrate to version2.
+        deprecation_date: 2026-12-31
+        config:
+          # Keep building v1 to the original table name so existing downstream
+          # queries and dashboards keep working. Without this it would build
+          # as mart_network_daily_v1.
+          alias: mart_network_daily
+        columns:
+          # Identical to the base column spec above.
+          - include: all
+
+      # v2: renames avg_execution_fee_eth to make clear it is a per-transaction
+      # average. No alias, so it builds as mart_network_daily_v2.
+      - v: 2
+        description: >
+          Daily network mart with a more explicit average execution fee column name
+        columns:
+          - include: all
+            exclude:
+              # Dropped: replaced by the explicitly named column below.
+              - avg_execution_fee_eth
+
+          # Renamed from avg_execution_fee_eth. Same calculation:
+          # total execution fee in ETH / total transactions.
+          - name: avg_execution_fee_per_transaction_eth
+            data_type: number(38,18)
+            description: "{{ doc('avg_execution_fee_eth') }}"
+
