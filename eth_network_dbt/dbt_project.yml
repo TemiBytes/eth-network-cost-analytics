@@ -61,4 +61,11 @@ seeds:
         transaction_type: number(38,0)
         transaction_type_name: varchar
         transaction_type_description: varchar
+    
+    # This configures seeds/contract_labels.csv
+    contract_labels:
+      +column_types:
+        contract_address: varchar
+        contract_category: varchar
+        updated_at: timestamp_ntz
 
