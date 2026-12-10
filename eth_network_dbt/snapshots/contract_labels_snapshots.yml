@@ -1,0 +1,80 @@
+version: 2
+
+snapshots:
+  - name: snap_contract_labels_timestamp
+    description: >
+      Historical contract classifications captured using the source modification timestamp (updated_at).
+    relation: ref('contract_labels')
+    config:
+      schema: snapshots
+      unique_key: contract_address
+      strategy: timestamp
+      updated_at: updated_at
+      hard_deletes: invalidate
+
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              dbt_valid_to is null
+              or dbt_valid_to >= dbt_valid_from
+
+    columns:
+      - name: contract_address
+        description: The address of the contract.
+        data_tests:
+          - not_null
+      - name: contract_category
+        description: The category of the contract.
+      - name: updated_at
+        description: The timestamp when the contract classification was last updated.
+      - name: dbt_scd_id
+        description: The surrogate key for the slowly changing dimension.
+        data_tests:
+          - unique
+          - not_null
+      - name: dbt_valid_from
+        description: The timestamp when the record became valid.
+        data_tests:
+          - not_null
+
+
+  - name: snap_contract_labels_check
+    description: >
+      Historical contract classifications captured  by comparing 
+      category values between snapshots runs.
+
+    relation: ref('contract_labels')
+    config:
+      schema: snapshots
+      unique_key: contract_address
+      strategy: check
+      check_cols: ['contract_category']
+      hard_deletes: new_record
+
+
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              dbt_valid_to is null
+              or dbt_valid_to >= dbt_valid_from
+
+    columns:
+      - name: contract_address
+        description: The address of the contract.
+        data_tests:
+          - not_null
+      - name: contract_category
+        description: The category of the contract.
+      - name: updated_at
+        description: The timestamp when the contract classification was last updated.
+      - name: dbt_scd_id
+        description: The surrogate key for the slowly changing dimension.
+        data_tests:
+          - unique
+          - not_null
+      - name: dbt_valid_from
+        description: The timestamp when the record became valid.
+        data_tests:
+          - not_null

@@ -1,0 +1,25 @@
+version: 2
+
+seeds:
+  - name: contract_labels
+    description: >
+      Synthetic mutable reference dataset used to demonstrate
+      historical contract classification changes using dbt snapshots.
+
+    columns:
+      - name: contract_address
+        description: Unique contract identifier.
+        data_tests:
+          - unique
+          - not_null
+          - is_hex_address
+
+      - name: contract_category
+        description: Current classification of the contract.
+        data_tests:
+          - not_null
+
+      - name: updated_at
+        description: Timestamp of the most recent classification update.
+        data_tests:
+          - not_null
