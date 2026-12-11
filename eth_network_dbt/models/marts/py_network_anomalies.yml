@@ -1,0 +1,78 @@
+version: 2
+
+models:
+  - name: py_network_anomalies
+    description: "Detect anomalies in network transactions using a rolling Z-score."
+    data_tests:
+      # is_anomaly must agree with anomaly_type. dbt_utils only fails rows where
+      # `not (expression)` is true, so a NULL result would pass silently. The
+      # expression is written so it always returns TRUE or FALSE, never NULL.
+      - dbt_utils.expression_is_true:
+          name: py_network_anomalies_flag_matches_classification
+          arguments:
+            expression: >
+              coalesce(
+                (anomaly_type = 'insufficient_baseline' and is_anomaly is null)
+                or (anomaly_type in ('high', 'low') and is_anomaly is not distinct from true)
+                or (anomaly_type = 'normal' and is_anomaly is not distinct from false),
+                false
+              )
+      - dbt_utils.expression_is_true:
+          name: py_network_anomalies_z_score_matches_classification
+          arguments:
+            expression: >
+              anomaly_type is not distinct from (
+                case
+                  when transaction_z_score is null
+                    then 'insufficient_baseline'
+                  when transaction_z_score >= 3
+                    then 'high'
+                  when transaction_z_score <= -3
+                    then 'low'
+                  else 'normal'
+                end
+              )
+    columns:
+      - name: block_date
+        description: "The date of the block."
+        data_tests:
+          - unique
+          - not_null
+      - name: total_transactions
+        description: "The total number of transactions on the given block date."
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+      - name: baseline_days
+        description: "The number of days used in the rolling window for calculating statistics."
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 7
+      - name: rolling_avg_transactions
+        description: "The rolling average of transactions over the past 7 days."
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+      - name: rolling_stddev_transactions
+        description: "The rolling standard deviation of transactions over the past 7 days."
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+      - name: transaction_z_score
+        description: "The Z-score of the day's transactions compared to the rolling statistics."
+      - name: anomaly_type
+        description: "The type of anomaly detected: high, low, normal, or insufficient_baseline."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["high", "low", "normal", "insufficient_baseline"]
+      - name: is_anomaly
+        description: "Boolean flag indicating whether the day is considered an anomaly. Null when anomaly_type is insufficient_baseline."
