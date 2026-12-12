@@ -16,8 +16,11 @@ models:
           config:
             severity: error
 
+
     config:
       event_time: block_timestamp
+      group: network_engineering
+      access: protected
 
     columns:
       - name: block_number

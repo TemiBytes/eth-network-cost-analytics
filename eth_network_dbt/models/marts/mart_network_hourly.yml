@@ -45,6 +45,10 @@ models:
             expression: "total_gas_used <= total_gas_limit"
           config:
             severity: error
+    
+    config:
+      group: network_engineering
+      access: protected
 
     columns:
       - name: block_hour

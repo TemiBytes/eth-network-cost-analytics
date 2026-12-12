@@ -1,3 +1,7 @@
+{{ config(
+    group='network_engineering'
+) }}
+
 select 
     transaction_hash,
     block_number,
