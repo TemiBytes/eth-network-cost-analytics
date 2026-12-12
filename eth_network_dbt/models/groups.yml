@@ -1,0 +1,12 @@
+version: 2 
+
+groups:
+  - name: network_engineering
+    owner:
+      name: Network Engineering Team
+    description: "Group responsible for network engineering related models."
+  
+  - name: network_reporting
+    owner:
+      name: Network Reporting Team
+    description: "Group responsible for network reporting related models."

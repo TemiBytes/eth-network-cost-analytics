@@ -17,6 +17,10 @@ models:
               and priority_fee_wei >= 0
           config:
             severity: error
+    
+    config:
+      group: network_engineering
+      access: private
 
     columns:
       - name: transaction_hash

@@ -32,6 +32,11 @@ models:
                   else 'normal'
                 end
               )
+    
+    config:
+      group: network_engineering
+      access: protected
+
     columns:
       - name: block_date
         description: "The date of the block."

@@ -1,5 +1,7 @@
 {{ config(
-    materialized='table'
+    materialized='table',
+    pre_hook="select current_timestamp() as model_started",
+    post_hook="grant usage on schema {{ this.database }}.{{ this.schema }} to role REPORTER"
 ) }}
 
 with hourly as (

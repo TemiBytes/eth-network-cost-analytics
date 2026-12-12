@@ -69,3 +69,9 @@ seeds:
         contract_category: varchar
         updated_at: timestamp_ntz
 
+on-run-start:
+  - "select current_timestamp() as run_started"
+
+on-run-end:
+  - "select current_timestamp() as run_finished"
+

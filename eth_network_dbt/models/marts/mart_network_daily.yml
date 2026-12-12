@@ -18,8 +18,15 @@ models:
 
     latest_version: 2
     config:
+      group: network_engineering
+      access: public
       contract:
         enforced: true
+      grants:
+        select: ["REPORTER"]
+      copy_grants: true 
+
+
 
     # Base column spec shared by every version. Each version below inherits it
     # via `include: all` and then adds or excludes columns as needed.
