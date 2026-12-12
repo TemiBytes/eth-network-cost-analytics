@@ -17,6 +17,7 @@ models:
             severity: error
 
     latest_version: 2
+
     config:
       group: network_engineering
       access: public
@@ -25,6 +26,10 @@ models:
       grants:
         select: ["REPORTER"]
       copy_grants: true 
+
+      persist_docs:
+        relation: true
+        columns: true
 
 
 

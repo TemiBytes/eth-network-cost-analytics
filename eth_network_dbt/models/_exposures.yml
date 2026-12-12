@@ -1,0 +1,35 @@
+version: 2
+
+exposures:
+  - name: ethereum_network_dashboard
+    label: Ethereum Network Monitoring Dashboard
+    type: dashboard
+    maturity: low
+
+    description: >
+      Planned dashboard for monitoring Ethereum network
+      activity, congestion, transaction failures,
+      execution costs and transaction volume anomalies.
+
+    depends_on:
+      - ref('mart_network_daily', v=2)
+      - ref('py_network_anomalies')
+    
+    owner:
+      name: TemiBytes
+
+  - name: ethereum_anomaly_investigation
+    label: Ethereum Anomaly Investigation
+    type: notebook
+    maturity: low
+
+    description: >
+      Planned analytical notebook for investigating
+      unusual transaction volumes using historical
+      rolling averages, standard deviations and Z-scores.
+
+    depends_on:
+      - ref('py_network_anomalies')
+
+    owner:
+      name: TemiBytes
