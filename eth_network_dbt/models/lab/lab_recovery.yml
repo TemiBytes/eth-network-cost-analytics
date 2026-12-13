@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: lab_recovery_parent
+    description: Synthetic transaction records for pipeline recovery experiments.
+
+    columns:
+      - name: transaction_hash
+        data_tests:
+          - unique
+          - not_null
+
+      - name: execution_fee_wei
+        data_tests:
+          - non_negative:
+              name: lab_recovery_non_negative_fee
+              config:
+                severity: error
+
+  - name: lab_recovery_child
+    description: Aggregates transaction fees from the recovery parent model.
+
+  - name: lab_recovery_independent
+    description: Independent model used to observe pipeline failure isolation.
