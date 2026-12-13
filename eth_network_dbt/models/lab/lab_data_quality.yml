@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: lab_data_quality
+    description: >
+      Controlled dataset for experimenting with
+      advanced data test configurations.
+
+    columns:
+      - name: transaction_hash
+        data_tests:
+          - unique
+          - not_null
+
+      - name: execution_fee_wei
+        data_tests:
+          - not_null
+
+          - non_negative:
+              name: lab_negative_fee_count
+              config:
+                severity: "{{ var('dq_severity', 'error') }}"
+                error_if: "{{ var('dq_error_if', '> 5') }}"
+                warn_if: "> 0"
+                store_failures: true
+              
+
+          - non_negative:
+              name: lab_negative_fee_magnitude
+              config:
+                severity: error
+                fail_calc: "coalesce(sum(abs(execution_fee_wei)), 0)"
+                error_if: "> 25"
+                warn_if: "> 0"

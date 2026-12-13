@@ -132,6 +132,7 @@ models:
         description: "{{ doc('execution_fee_wei') }}"
         data_tests:
           - not_null
+          - non_negative
 
       - name: execution_fee_eth
         data_type: number(38,18)
@@ -140,6 +141,8 @@ models:
       - name: burned_fee_wei
         data_type: number(38,0)
         description: "{{ doc('burned_fee_wei') }}"
+        data_tests:
+          - non_negative
 
       - name: burned_fee_eth
         data_type: number(38,18)
@@ -148,6 +151,8 @@ models:
       - name: priority_fee_wei
         data_type: number(38,0)
         description: "{{ doc('priority_fee_wei') }}"
+        data_tests:
+          - non_negative
 
       - name: priority_fee_eth
         data_type: number(38,18)
