@@ -1,0 +1,145 @@
+name: dbt Production Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      full_refresh:
+        description: Full refresh eligible incremental models
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dbt-cd-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: DBT_PROD
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        working-directory: eth_network_dbt
+
+    env:
+      # Production connection
+      SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ vars.SNOWFLAKE_USER }}
+      SNOWFLAKE_DATABASE: ${{ vars.SNOWFLAKE_DATABASE }}
+      SNOWFLAKE_SCHEMA: ${{ vars.SNOWFLAKE_SCHEMA }}
+      SNOWFLAKE_WAREHOUSE: ${{ vars.SNOWFLAKE_WAREHOUSE }}
+      SNOWFLAKE_ROLE: ${{ vars.SNOWFLAKE_ROLE }}
+
+      # RSA authentication
+      DBT_ENV_SECRET_SNOWFLAKE_KEY_PASSPHRASE: ${{ secrets.DBT_ENV_SECRET_SNOWFLAKE_KEY_PASSPHRASE }}
+      SNOWFLAKE_PRIVATE_KEY_PATH: /home/runner/.dbt/rsa_key.p8
+      DBT_PROFILES_DIR: ${{ github.workspace }}/eth_network_dbt/.dbt
+
+      # Historical dataset boundary
+      HISTORICAL_END: "2026-11-16"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install -r ../requirements.txt
+          python -m pip check
+          dbt --version
+
+      - name: Configure RSA key
+        env:
+          DBT_PRIVATE_KEY: ${{ secrets.DBT_PRIVATE_KEY }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.dbt"
+
+          printf '%s\n' "$DBT_PRIVATE_KEY" \
+            > "$SNOWFLAKE_PRIVATE_KEY_PATH"
+
+          chmod 600 "$SNOWFLAKE_PRIVATE_KEY_PATH"
+
+      - name: Install dbt packages
+        run: dbt deps
+
+      - name: Validate production connection
+        run: dbt debug --target prod
+
+      - name: Deploy dbt project
+        env:
+          FULL_REFRESH: ${{ inputs.full_refresh }}
+        run: |
+          refresh_args=()
+
+          if [ "$FULL_REFRESH" = "true" ]; then
+            refresh_args+=(--full-refresh)
+          fi
+
+          dbt build \
+            --target prod \
+            --event-time-end "$HISTORICAL_END" \
+            "${refresh_args[@]}"
+
+      - name: Publish production manifest
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dbt-prod-state
+          path: eth_network_dbt/target/manifest.json
+          retention-days: 90
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Upload deployment artifacts
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: dbt-deploy-results
+          path: |
+            eth_network_dbt/target/run_results.json
+            eth_network_dbt/target/manifest.json
+          retention-days: 14
+          if-no-files-found: ignore
+          overwrite: true
+
+      - name: Write deployment summary
+        if: always()
+        continue-on-error: true
+        run: |
+          {
+            echo "## dbt Production Deployment"
+            echo ""
+            echo "Commit: $GITHUB_SHA"
+            echo ""
+
+            if [ -f target/run_results.json ]; then
+              echo "| Status | Count |"
+              echo "|---|---|"
+
+              jq -r '.results | group_by(.status) | .[] |
+                "| \(.[0].status) | \(length) |"' \
+                target/run_results.json
+            else
+              echo "No run results available."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove private key
+        if: always()
+        run: rm -f "$SNOWFLAKE_PRIVATE_KEY_PATH"

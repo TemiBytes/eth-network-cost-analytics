@@ -1,0 +1,113 @@
+name: Cleanup PR Schemas
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+
+  workflow_dispatch:
+    inputs:
+      age_in_days:
+        description: Clean schemas older than this many days
+        type: number
+        default: 2
+        required: true
+
+      dry_run:
+        description: Preview without deleting schemas
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dbt-ci-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+    environment: DBT_CI
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: eth_network_dbt
+
+    env:
+      # CI connection
+      SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ vars.SNOWFLAKE_USER }}
+      SNOWFLAKE_DATABASE: ${{ vars.SNOWFLAKE_DATABASE }}
+      SNOWFLAKE_WAREHOUSE: ${{ vars.SNOWFLAKE_WAREHOUSE }}
+      SNOWFLAKE_ROLE: ${{ vars.SNOWFLAKE_ROLE }}
+
+      SNOWFLAKE_SCHEMA: cleanup
+
+      # RSA authentication
+      DBT_ENV_SECRET_SNOWFLAKE_KEY_PASSPHRASE: ${{ secrets.DBT_ENV_SECRET_SNOWFLAKE_KEY_PASSPHRASE }}
+      SNOWFLAKE_PRIVATE_KEY_PATH: /home/runner/.dbt/rsa_key.p8
+      DBT_PROFILES_DIR: ${{ github.workspace }}/eth_network_dbt/.dbt
+
+      # Cleanup configuration
+      AGE_IN_DAYS: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.age_in_days) || '2' }}
+
+      DRY_RUN: ${{ vars.DBT_CI_CLEANUP_ENABLED != 'true' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install -r ../requirements.txt
+          python -m pip check
+          dbt --version
+
+      - name: Configure RSA key
+        env:
+          DBT_PRIVATE_KEY: ${{ secrets.DBT_PRIVATE_KEY }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.dbt"
+
+          printf '%s\n' "$DBT_PRIVATE_KEY" \
+            > "$SNOWFLAKE_PRIVATE_KEY_PATH"
+
+          chmod 600 "$SNOWFLAKE_PRIVATE_KEY_PATH"
+
+      - name: Install dbt packages
+        run: dbt deps
+
+      - name: Validate CI connection
+        run: dbt debug --target ci
+
+      - name: Cleanup old PR schemas
+        run: |
+          echo "Cleanup threshold: $AGE_IN_DAYS days"
+          echo "Dry run: $DRY_RUN"
+
+          CLEANUP_ARGS=$(jq -cn \
+            --argjson age "$AGE_IN_DAYS" \
+            --argjson dry "$DRY_RUN" \
+            '{age_in_days: $age, dry_run: $dry}')
+
+          dbt run-operation pr_schema_cleanup \
+            --target ci \
+            --args "$CLEANUP_ARGS"
+
+      - name: Remove private key
+        if: always()
+        run: rm -f "$SNOWFLAKE_PRIVATE_KEY_PATH"

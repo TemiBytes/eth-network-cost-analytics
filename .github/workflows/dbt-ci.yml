@@ -1,0 +1,187 @@
+name: dbt CI
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dbt-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  slim-ci:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+
+    runs-on: ubuntu-latest
+    environment: DBT_CI
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: eth_network_dbt
+
+    env:
+      # CI connection
+      SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ vars.SNOWFLAKE_USER }}
+      SNOWFLAKE_DATABASE: ${{ vars.SNOWFLAKE_DATABASE }}
+      SNOWFLAKE_WAREHOUSE: ${{ vars.SNOWFLAKE_WAREHOUSE }}
+      SNOWFLAKE_ROLE: ${{ vars.SNOWFLAKE_ROLE }}
+
+      # Unique schema for each execution attempt
+      SNOWFLAKE_SCHEMA: pr_${{ github.event.pull_request.number }}_${{ github.run_id }}_${{ github.run_attempt }}
+
+      # RSA authentication
+      DBT_ENV_SECRET_SNOWFLAKE_KEY_PASSPHRASE: ${{ secrets.DBT_ENV_SECRET_SNOWFLAKE_KEY_PASSPHRASE }}
+      SNOWFLAKE_PRIVATE_KEY_PATH: /home/runner/.dbt/rsa_key.p8
+      DBT_PROFILES_DIR: ${{ github.workspace }}/eth_network_dbt/.dbt
+
+      HISTORICAL_END: "2026-11-16"
+
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install -r ../requirements.txt
+          python -m pip check
+          dbt --version
+
+      - name: Configure RSA key
+        env:
+          DBT_PRIVATE_KEY: ${{ secrets.DBT_PRIVATE_KEY }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.dbt"
+
+          printf '%s\n' "$DBT_PRIVATE_KEY" \
+            > "$SNOWFLAKE_PRIVATE_KEY_PATH"
+
+          chmod 600 "$SNOWFLAKE_PRIVATE_KEY_PATH"
+
+      - name: Install dbt packages
+        run: dbt deps
+
+      - name: Validate CI connection
+        run: dbt debug --target ci
+
+      - name: Download production state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DEPLOYMENT=$(gh run list \
+            --workflow dbt-cd-deploy.yml \
+            --branch main \
+            --limit 1 \
+            --json databaseId,status,conclusion)
+
+          RUN_ID=$(echo "$DEPLOYMENT" \
+            | jq -r '.[0].databaseId // empty')
+
+          STATUS=$(echo "$DEPLOYMENT" \
+            | jq -r '.[0].status // empty')
+
+          CONCLUSION=$(echo "$DEPLOYMENT" \
+            | jq -r '.[0].conclusion // empty')
+
+          if [ -z "$RUN_ID" ]; then
+            echo "No production deployment found."
+            exit 1
+          fi
+
+          if [ "$STATUS" != "completed" ] || \
+             [ "$CONCLUSION" != "success" ]; then
+            echo "Latest production deployment is not successful."
+            echo "Resolve production before running CI."
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/dbt_state"
+
+          gh run download "$RUN_ID" \
+            --name dbt-prod-state \
+            --dir "$RUNNER_TEMP/dbt_state"
+
+          test -s "$RUNNER_TEMP/dbt_state/manifest.json"
+
+          echo "Using production deployment: $RUN_ID"
+
+      - name: Parse current project
+        run: dbt parse --target ci
+
+      - name: Preview Slim CI selection
+        run: |
+          dbt ls \
+            --target ci \
+            --state "$RUNNER_TEMP/dbt_state" \
+            --select "state:modified+" \
+            --resource-type model test seed snapshot
+
+      - name: Clone impacted incremental models
+        run: |
+          dbt clone \
+            --target ci \
+            --state "$RUNNER_TEMP/dbt_state" \
+            --select "state:modified+,config.materialized:incremental,state:old"
+
+      - name: Run Slim CI
+        run: |
+          dbt build \
+            --target ci \
+            --state "$RUNNER_TEMP/dbt_state" \
+            --defer \
+            --favor-state \
+            --select "state:modified+" \
+            --event-time-end "$HISTORICAL_END"
+
+      - name: Upload CI artifacts
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: dbt-ci-results
+          path: |
+            eth_network_dbt/target/run_results.json
+            eth_network_dbt/target/manifest.json
+          retention-days: 14
+          if-no-files-found: ignore
+          overwrite: true
+
+      - name: Write CI summary
+        if: always()
+        continue-on-error: true
+        run: |
+          {
+            echo "## dbt Slim CI"
+            echo ""
+            echo "CI schema: $SNOWFLAKE_SCHEMA"
+            echo ""
+
+            if [ -f target/run_results.json ]; then
+              echo "| Status | Count |"
+              echo "|---|---|"
+
+              jq -r '.results | group_by(.status) | .[] |
+                "| \(.[0].status) | \(length) |"' \
+                target/run_results.json
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove private key
+        if: always()
+        run: rm -f "$SNOWFLAKE_PRIVATE_KEY_PATH"
