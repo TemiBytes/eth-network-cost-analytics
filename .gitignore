@@ -31,3 +31,7 @@ docs/
 
 #artifacts
 artifacts/
+
+# Allow the GitHub Actions automation profile
+!eth_network_dbt/.dbt/
+!eth_network_dbt/.dbt/profiles.yml
